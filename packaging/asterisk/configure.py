@@ -363,14 +363,39 @@ exten => _.,1,Set(VOWIN_REQUEST_USER=${{EXTEN}})
                 dialplan += f' same => n,Gosub(message-deliver,s,1({extension}))\n'
             dialplan += ' same => n,Hangup()\n'
     save(config / 'extensions.conf', dialplan)
-    profile = {'Settings': {
-        'UseTrunk': True, 'BindAddress': values['WindowsIp'], 'Port': wp, 'Realm': values['Realm'],
-        'ServerAddress': values['ServerIp'], 'ServerPort': sp, 'TrunkUsername': username,
-        'IncomingTarget': values['IncomingTarget'], 'AllowOutboundCalls': False,
-        'MessagesEnabled': values.get('MessagesEnabled', False), 'ForwardIncomingSms': False, 'AllowOutgoingSms': False,
-        'LineRoutes': {line['Id']: {'Enabled': True, 'AllowIncomingCalls': True, 'AllowOutgoingCalls': True,
-                                  'ForwardIncomingSms': False, 'AllowOutgoingSms': False} for line in values['Lines']}
-    }, 'Password': passwords[username]}
+    profile = {
+        'Version': 2,
+        'Settings': {
+            'CredentialVersion': 2,
+            'UseTrunk': True,
+            'LocalRegistrarEnabled': False,
+            'BindAddress': values['WindowsIp'],
+            'Port': wp,
+            'Realm': values['Realm'],
+            'ServerAddress': values['ServerIp'],
+            'ServerPort': sp,
+            'TrunkUsername': username,
+            'IncomingTarget': values['IncomingTarget'],
+            'PeerInboundAlgorithm': 'MD5',
+            'PeerOutboundUsername': username,
+            'PeerExpectedRealm': 'asterisk',
+            'PeerAllowedAlgorithms': ['SHA-256', 'MD5'],
+            'AllowOutboundCalls': True,
+            'RestoreOnStartup': True,
+            'DefaultOutboundLineId': values['Lines'][0]['Id'] if values.get('Lines') else None,
+            'MessagesEnabled': values.get('MessagesEnabled', False),
+            'ForwardIncomingSms': True,
+            'AllowOutgoingSms': True,
+            'LineRoutes': {line['Id']: {'Enabled': True, 'AllowIncomingCalls': True, 'AllowOutgoingCalls': True,
+                                      'ForwardIncomingSms': True, 'AllowOutgoingSms': True} for line in values['Lines']}
+        },
+        'Credentials': {
+            'MainPassword': '',
+            'Extensions': {},
+            'PeerInboundPassword': passwords[username],
+            'PeerOutboundPassword': passwords[username]
+        }
+    }
     save(base / 'vowin-client.json', json.dumps(profile, indent=2), 0o600, False)
     networks = ', '.join(values.get('TrustedNetworks', []))
     firewall = f'''# Review and install before exposing SIP. No public inbound.
